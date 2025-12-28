@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="title">多功能万能转换器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            transition: background-color 0.3s;
+        }
+        .converter-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            width: 350px;
+            text-align: center;
+            position: relative;
+        }
+        h2 { color: #333; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; text-align: left; }
+        label { display: block; margin-bottom: 5px; color: #666; font-size: 0.9em; }
+        select, input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+        .result-box {
+            margin-top: 25px;
+            padding: 18px;
+            background-color: #e7f1ff;
+            color: #0056b3;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 1.3em;
+            word-wrap: break-word;
+        }
+        .note {
+            margin-top: 10px;
+            font-size: 0.8em;
+            color: #888;
+        }
+        #langToggle {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 5px;
+            background-color: #28a745;
+            color: white;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background-color 0.2s;
+        }
+        #langToggle:hover {
+            background-color: #218838;
+        }
+    </style>
+</head>
+<body>
+
+<div class="converter-card">
+    <button id="langToggle" onclick="toggleLanguage()">English</button>
+    <h2 id="cardTitle">🔄 万能单位转换器</h2>
+
+    <div class="form-group">
+        <label id="labelCategory">选择转换类型</label>
+        <select id="category" onchange="updateUnits()">
+            <option value="length">📏 长度 (米/英尺/英里)</option>
+            <option value="area">📐 面积 (平方米/亩/公顷)</option>
+            <option value="volume">💧 体积 (立方米/升/加仑)</option> <option value="weight">⚖️ 重量 (千克/磅/盎司)</option>
+            <option value="temp">🌡️ 温度 (摄氏/华氏)</option>
+            <option value="currency">💰 货币 (CNY/USD/EUR)</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label id="labelInput">输入数值</label>
+        <input type="number" id="inputValue" placeholder="请输入数字..." oninput="convert()">
+    </div>
+
+    <div class="form-group">
+        <label id="labelFrom">从</label>
+        <select id="fromUnit" onchange="convert()"></select>
+    </div>
+
+    <div class="form-group">
+        <label id="labelTo">转换为</label>
+        <select id="toUnit" onchange="convert()"></select>
+    </div>
+
+    <div class="result-box" id="result">
+        等待输入...
+    </div>
+    
+    <div class="note" id="note"></div>
+</div>
+
+<script>
+    // --- 国际化数据 ---
+    const i18n = {
+        'zh-CN': {
+            title: "多功能万能转换器",
+            cardTitle: "🔄 万能单位转换器",
+            labelCategory: "选择转换类型",
+            labelInput: "输入数值",
+            labelFrom: "从",
+            labelTo: "转换为",
+            placeholder: "请输入数字...",
+            resultInitial: "等待输入...",
+            resultInvalid: "请输入有效数字",
+            noteCurrency: "注：货币使用固定参考汇率，非实时数据。",
+            noteArea: "注：1亩 ≈ 666.67平方米",
+            toggleText: "English",
+            categoryOptions: [
+                { val: "length", text: "📏 长度 (米/英尺/英里)" },
+                { val: "area", text: "📐 面积 (平方米/亩/公顷)" },
+                { val: "volume", text: "💧 体积 (立方米/升/加仑)" },
+                { val: "weight", text: "⚖️ 重量 (千克/磅/盎司)" },
+                { val: "temp", text: "🌡️ 温度 (摄氏/华氏)" },
+                { val: "currency", text: "💰 货币 (CNY/USD/EUR)" }
+            ]
+        },
+        'en-US': {
+            title: "Universal Converter",
+            cardTitle: "🔄 Universal Unit Converter",
+            labelCategory: "Select Category",
+            labelInput: "Input Value",
+            labelFrom: "From",
+            labelTo: "To",
+            placeholder: "Enter number...",
+            resultInitial: "Awaiting input...",
+            resultInvalid: "Please enter a valid number",
+            noteCurrency: "Note: Currency uses fixed reference rates, not real-time data.",
+            noteArea: "Note: 1 mu (Chinese acre) ≈ 666.67 square meters",
+            toggleText: "中文",
+            categoryOptions: [
+                { val: "length", text: "📏 Length (m/ft/mi)" },
+                { val: "area", text: "📐 Area (m²/mu/hectare)" },
+                { val: "volume", text: "💧 Volume (m³/L/gal)" },
+                { val: "weight", text: "⚖️ Weight (kg/lb/oz)" },
+                { val: "temp", text: "🌡️ Temperature (°C/°F)" },
+                { val: "currency", text: "💰 Currency (CNY/USD/EUR)" }
+            ]
+        }
+    };
+
+    let currentLang = 'zh-CN';
+
+    // --- 单位和转换逻辑 ---
+    const unitsData = {
+        length: {
+            units: [
+                {val: 1, name: "米 (m)"}, {val: 1000, name: "千米 (km)"}, {val: 0.01, name: "厘米 (cm)"},
+                {val: 0.3048, name: "英尺 (ft)"}, {val: 0.0254, name: "英寸 (in)"}, {val: 1609.34, name: "英里 (mi)"}
+            ]
+        },
+        area: {
+            // 基准: 平方米
+            units: [
+                {val: 1, name: "平方米 (m²)"}, {val: 1000000, name: "平方千米 (km²)"}, {val: 10000, name: "公顷 (ha)"},
+                {val: 666.6667, name: "亩 (市亩)"}, {val: 0.092903, name: "平方英尺 (sq ft)"}, {val: 4046.86, name: "英亩 (acre)"}
+            ]
+        },
+        volume: { 
+            // 基准: 立方米 (m³)
+            units: [
+                {val: 1, name: "立方米 (m³)"}, {val: 0.001, name: "升 (L)"}, {val: 0.000001, name: "毫升 (mL)"},
+                {val: 0.00378541, name: "美制加仑 (gal)"}, {val: 0.00454609, name: "英制加仑 (gal)"},
+                {val: 0.0283168, name: "立方英尺 (cu ft)"}
+            ]
+        },
+        weight: { 
+            // 基准: 千克 (kg)
+            units: [
+                {val: 1, name: "千克 (kg)"}, {val: 0.001, name: "克 (g)"}, {val: 0.000001, name: "毫克 (mg)"},
+                {val: 0.453592, name: "磅 (lb)"}, {val: 0.0283495, name: "盎司 (oz)"}, {val: 1000, name: "公吨 (t)"}
+            ]
+        },
+        temp: {
+            units: [
+                {name: "摄氏度 (°C)", code: "C"}, {name: "华氏度 (°F)", code: "F"}, {name: "开尔文 (K)", code: "K"}
+            ],
+            type: "temp" // 标记特殊算法
+        },
+        currency: {
+            // 基准: 人民币 (CNY)
+            units: [
+                {val: 1, name: "人民币 (CNY)"}, {val: 7.25, name: "美元 (USD)"}, {val: 7.85, name: "欧元 (EUR)"},
+                {val: 0.048, name: "日元 (JPY)"}, {val: 9.20, name: "英镑 (GBP)"}, {val: 0.93, name: "港币 (HKD)"}
+            ]
+        }
+    };
+
+    const categorySelect = document.getElementById('category');
+    const fromSelect = document.getElementById('fromUnit');
+    const toSelect = document.getElementById('toUnit');
+    const inputVal = document.getElementById('inputValue');
+    const resultDisplay = document.getElementById('result');
+    const noteDisplay = document.getElementById('note');
+
+    // 切换语言
+    function toggleLanguage() {
+        currentLang = (currentLang === 'zh-CN') ? 'en-US' : 'zh-CN';
+        applyLanguage(currentLang);
+        updateUnits(); // 切换语言后重新加载单位下拉框
+    }
+
+    // 应用语言包
+    function applyLanguage(lang) {
+        const texts = i18n[lang];
+
+        document.getElementById('title').innerText = texts.title;
+        document.getElementById('cardTitle').innerText = texts.cardTitle;
+        document.getElementById('labelCategory').innerText = texts.labelCategory;
+        document.getElementById('labelInput').innerText = texts.labelInput;
+        document.getElementById('labelFrom').innerText = texts.labelFrom;
+        document.getElementById('labelTo').innerText = texts.labelTo;
+        document.getElementById('inputValue').placeholder = texts.placeholder;
+        document.getElementById('langToggle').innerText = texts.toggleText;
+        
+        // 更新分类下拉菜单
+        categorySelect.innerHTML = "";
+        texts.categoryOptions.forEach(opt => {
+            let option = new Option(opt.text, opt.val);
+            categorySelect.add(option);
+        });
+
+        // 重新设置当前选中的值（防止丢失）
+        // 简单处理：如果当前值存在于新列表中，则选中它
+        let currentCategory = categorySelect.options[categorySelect.selectedIndex].value;
+        if(unitsData[currentCategory]) {
+             categorySelect.value = currentCategory;
+        } else {
+             categorySelect.selectedIndex = 0;
+        }
+
+        // 更新结果和提示（防止它们是英文提示）
+        resultDisplay.innerText = texts.resultInitial;
+        noteDisplay.innerText = "";
+    }
+
+    // 更新单位下拉菜单
+    function updateUnits() {
+        const category = categorySelect.value;
+        const data = unitsData[category];
+        const texts = i18n[currentLang];
+        
+        // 清空下拉菜单
+        fromSelect.innerHTML = "";
+        toSelect.innerHTML = "";
+
+        // 填充下拉菜单
+        data.units.forEach((u, index) => {
+            // 在下拉菜单中始终使用中文单位名 (更清晰)
+            let unitName = unitsData[category].units[index].name;
+            let option1 = new Option(unitName, index);
+            let option2 = new Option(unitName, index);
+            fromSelect.add(option1);
+            toSelect.add(option2);
+        });
+
+        // 默认选中第二个为目标单位
+        if (data.units.length > 1) {
+            toSelect.selectedIndex = 1;
+        }
+
+        // 提示信息
+        if (category === 'currency') {
+            noteDisplay.innerText = texts.noteCurrency;
+        } else if (category === 'area' && currentLang === 'zh-CN') {
+            noteDisplay.innerText = texts.noteArea;
+        } else {
+            noteDisplay.innerText = "";
+        }
+
+        convert(); // 切换类型时立即计算
+    }
+
+    // 核心转换逻辑
+    function convert() {
+        const amount = parseFloat(inputVal.value);
+        const texts = i18n[currentLang];
+
+        if (isNaN(amount) || amount === 0) {
+            resultDisplay.innerText = (amount === 0) ? 0 : texts.resultInvalid;
+            return;
+        }
+
+        const category = categorySelect.value;
+        const fromIndex = fromSelect.value;
+        const toIndex = toSelect.value;
+        const data = unitsData[category];
+        
+        let result = 0;
+
+        // 判断是否是温度
+        if (data.type === 'temp') {
+            const fromCode = data.units[fromIndex].code;
+            const toCode = data.units[toIndex].code;
+            result = convertTemp(amount, fromCode, toCode);
+        } else {
+            // 线性转换 (长度、面积、体积、重量、货币)
+            const fromRate = data.units[fromIndex].val;
+            const toRate = data.units[toIndex].val;
+            
+            // 转换为基准单位的值，再转出
+            const baseValue = amount * fromRate; 
+            result = baseValue / toRate;
+        }
+
+        // 格式化输出
+        // 如果数字在 0.0001 和 1000000 之间，保留4位小数，否则保留6位
+        let decimals = 4;
+        if (result !== 0 && (Math.abs(result) < 0.0001 || Math.abs(result) > 1000000)) {
+            decimals = 6;
+        }
+        
+        // 获取目标单位的名称（只取名称部分，不包含括号）
+        const targetUnitName = data.units[toIndex].name.split(" ")[0];
+
+        // 使用 parseFloat 去掉末尾多余的0
+        resultDisplay.innerText = parseFloat(result.toFixed(decimals)) + " " + targetUnitName;
+    }
+
+    // 温度转换辅助函数
+    function convertTemp(val, from, to) {
+        if (from === to) return val;
+        
+        let celsius;
+        // 1. 先转为摄氏度 (C)
+        if (from === "C") celsius = val;
+        else if (from === "F") celsius = (val - 32) * 5/9;
+        else if (from === "K") celsius = val - 273.15;
+
+        // 2. 再转为目标单位
+        if (to === "C") return celsius;
+        if (to === "F") return celsius * 9/5 + 32;
+        if (to === "K") return celsius + 273.15;
+    }
+
+    // 页面加载时初始化
+    applyLanguage(currentLang);
+    updateUnits();
+</script>
+
+</body>
+</html>
